@@ -4,12 +4,12 @@ A native, modern, and fully functional alternative to Acer NitroSense designed s
 
 ![Dashboard](docs/dashboard.png)
 
-> **Beta:** version 1.1.0 has been tested on Ubuntu and Debian with simulated hardware, but not yet on a real Acer Nitro. If you have one, please report how it goes in [Issues](https://github.com/Antony-EQ/NitroSense-Linux/issues).
+> **Beta:** version 1.1.1 has been tested on Ubuntu and Debian with simulated hardware, but not yet on a real Acer Nitro. If you have one, please report how it goes in [Issues](https://github.com/Antony-EQ/NitroSense-Linux/issues).
 
 ## ✨ Features
 
 - **Fan Control**: Auto, Max, and Custom modes via NBFC. Shows real RPM when the kernel exposes them (`acer` hwmon), otherwise the fan percentage reported by NBFC.
-- **RGB Keyboard Customization**: For RGB models only: solid colors and dynamic effects (Neon, Wave, Breathing) via the `facer` module.
+- **RGB Keyboard Customization**: For RGB models only: per-zone colors (4 zones), five effects (Breathing, Neon, Wave, Shifting, Zoom), brightness, speed and direction via the `facer` module.
 - **Real-time Monitoring**: Temperature, load, GPU clock, RAM and temperature history for Intel and AMD CPUs, and NVIDIA and AMD GPUs.
 - **Power Plans**: Switch between power saver, balanced and performance through Linux Power Profiles.
 - **Dedicated "N" Key Support**: Launch the app globally by pressing the physical NitroSense button on your keyboard.
@@ -43,7 +43,7 @@ Supported: Ubuntu 22.04 / 24.04 / 26.04, Debian 12 / 13 and derivatives such as 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Antony-EQ/NitroSense-Linux/main/install.sh | bash
 ```
-Or, with a package you already have: `./install.sh NitroSense_1.1.0_amd64.deb`. Add `--rgb` only if your keyboard changes color.
+Or, with a package you already have: `./install.sh NitroSense_1.1.1_amd64.deb`. Add `--rgb` only if your keyboard changes color.
 
 ### What the setup does
 

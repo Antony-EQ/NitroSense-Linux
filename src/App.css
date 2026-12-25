@@ -227,9 +227,20 @@ svg text { text-anchor: middle; fill: var(--text); font-family: inherit; }
 .swatches button, .swatches input { width: 38px; height: 38px; padding: 0; border: 2px solid #120501; }
 .swatches button[aria-pressed="true"] { outline: 2px solid var(--text); }
 .swatches input { background: none; cursor: pointer; }
-.effects { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.lighting .card-body { display: flex; flex-direction: column; gap: 12px; }
+.lighting .card-body p { margin: 0; }
+.lighting .hint { font-size: 12px; }
+.effects { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.lighting .segmented { margin: 0; }
+.segmented.two { grid-template-columns: 1fr 1fr; flex: 1; }
+.segmented.zones { grid-template-columns: repeat(5, 1fr); }
+.zones i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border: 1px solid #120501; }
+.control { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+.control > span { width: 66px; color: var(--muted); }
+.control input { flex: 1; min-width: 0; accent-color: var(--orange); }
+.control b { min-width: 60px; text-align: right; }
 
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } * { transition: none !important; } }
 
 /* ─── Vista previa del teclado ───────────────── */
 .keyboard { display: block; width: 100%; max-width: 1024px; margin: 0 auto; padding: 10px; background: linear-gradient(#1c1c1e, #101011); }
@@ -239,5 +250,19 @@ svg text { text-anchor: middle; fill: var(--text); font-family: inherit; }
 .kb-key.accent text { font-weight: 800; }
 .kb-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .kb-solid { fill: currentColor; }
-.keyboard.breathing .kb-key { animation: kb-breathe 2s ease-in-out infinite; }
-@keyframes kb-breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+.keyboard.pickable .kb-key { cursor: pointer; }
+/* --t es un ciclo completo y depende de la velocidad. Neón: todo cambia de color a
+   la vez. Ola: el arcoíris recorre el teclado. El resto usa el color elegido. */
+.keyboard.neon { animation: kb-colors calc(var(--t) * 2) linear infinite; }
+.keyboard.wave .kb-key { animation: kb-colors var(--t) linear infinite; }
+.keyboard:is(.breathing, .shifting, .zoom) .kb-key { animation: kb-fade var(--t) ease-in-out infinite; }
+.keyboard.breathing .kb-key { animation-delay: 0s !important; }
+@keyframes kb-colors {
+  0%, 100% { color: #ff0000; }
+  17% { color: #ffd000; }
+  33% { color: #00ff00; }
+  50% { color: #00ffff; }
+  67% { color: #2050ff; }
+  83% { color: #ff00ff; }
+}
+@keyframes kb-fade { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }

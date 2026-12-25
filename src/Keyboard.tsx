@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import type { Lighting } from "./backend";
 
 // Teclado de la Nitro 5 de 15": medidas en unidades del viewBox (1138 x 380).
 interface Key {
@@ -93,7 +94,7 @@ const ROWS: Key[][] = [
   ],
   [
     ...run(2, 63, 56, [{ main: "Ctrl" }, { main: "Fn" }, { icon: ICONS.windows }, { main: "Alt" }]),
-    { x: 254, w: 307 },
+    { x: 254, w: 307, icon: line("M-59 23H59") },
     { x: 568, w: 56, main: "Alt Gr" },
     { x: 631, w: 56, icon: ICONS.menu },
     { x: 694, w: 92, main: "Ctrl" },
@@ -104,7 +105,15 @@ const ROWS: Key[][] = [
   ],
 ];
 
-function KeyCap({ k, row }: { k: Key; row: number }) {
+export type KeyboardEffect = "static" | "breathing" | "neon" | "wave" | "shifting" | "zoom";
+
+// Límites aproximados: el driver no informa dónde termina cada zona
+const ZONE_ENDS = [300, 610, 918, 1138];
+const zoneOf = (x: number) => ZONE_ENDS.findIndex(end => x < end);
+
+function KeyCap({ k, row, phase, color, faded, onClick }: {
+  k: Key; row: number; phase: number; color?: string; faded: boolean; onClick?: () => void;
+}) {
   const small = row === 0;
   const h = k.h ?? (small ? FN_H : KEY_H);
   const cx = k.x + k.w / 2;
@@ -115,7 +124,10 @@ function KeyCap({ k, row }: { k: Key; row: number }) {
   const mainY = k.top ? cy + 13 : second ? cy - (small ? 8 : 6) : cy;
 
   return (
-    <g className={k.accent ? "kb-key accent" : "kb-key"}>
+    <g
+      className={k.accent ? "kb-key accent" : "kb-key"} onClick={onClick}
+      style={{ color, opacity: faded ? 0.35 : undefined, animationDelay: `calc(var(--t) * ${-phase})` }}
+    >
       <rect x={k.x} y={ROW_Y[row]} width={k.w} height={h} rx="7" />
       {k.top && <text x={cx} y={cy - 13} fontSize="16">{k.top}</text>}
       {k.main && <text x={cx} y={mainY} fontSize={size}>{k.main}</text>}
@@ -125,15 +137,38 @@ function KeyCap({ k, row }: { k: Key; row: number }) {
   );
 }
 
-export function KeyboardPreview({ color, effect }: { color: string; effect: number | null }) {
+export function KeyboardPreview({ lighting, effect, zone, onZone }: {
+  lighting: Lighting;
+  effect: KeyboardEffect;
+  /** Zona seleccionada, que se destaca; null = todas */
+  zone: number | null;
+  onZone?: (zone: number) => void;
+}) {
+  // En qué punto de la animación va cada tecla, según su posición (0 a 1)
+  const phase = (cx: number) => {
+    const x = cx / 1138;
+    if (effect === "zoom") return 1 - Math.abs(x - 0.5) * 2;
+    return lighting.direction === 1 ? x : 1 - x;
+  };
+  const style = {
+    color: lighting.color,
+    "--t": `${(8 / (lighting.speed + 1)) * 3}s`,
+  } as CSSProperties;
+
   return (
-    <svg
-      className={effect !== null ? "keyboard breathing" : "keyboard"}
-      viewBox="0 0 1138 380" style={{ color }}
-      role="img" aria-label="Vista previa del teclado"
-    >
-      {ROWS.map((keys, row) => keys.map(k => <KeyCap key={`${row}-${k.x}`} k={k} row={row} />))}
-      <path d="M348 361H466" className="kb-line" opacity="0.6" />
+    <svg className={`keyboard ${effect} ${onZone ? "pickable" : ""}`} viewBox="0 0 1138 380" style={style}
+      role="img" aria-label="Vista previa del teclado">
+      <g opacity={0.1 + 0.9 * (lighting.brightness / 100)}>
+        {ROWS.map((keys, row) => keys.map(k => {
+          const cx = k.x + k.w / 2;
+          const z = zoneOf(cx);
+          return (
+            <KeyCap key={`${row}-${k.x}`} k={k} row={row} phase={phase(cx)}
+              color={effect === "static" ? lighting.zones[z] : undefined}
+              faded={zone !== null && zone !== z} onClick={onZone && (() => onZone(z))} />
+          );
+        }))}
+      </g>
     </svg>
   );
 }

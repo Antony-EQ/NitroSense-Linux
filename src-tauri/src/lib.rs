@@ -1,6 +1,6 @@
 mod hardware;
 
-use hardware::{Hardware, Sensors};
+use hardware::{Hardware, Lighting, Sensors};
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
@@ -60,13 +60,8 @@ fn set_power_mode(hw: State<'_, Hardware>, mode: &str) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
-fn set_rgb_color(hw: State<'_, Hardware>, r: u8, g: u8, b: u8) -> Result<(), String> {
-    hw.set_rgb_color(r, g, b)
-}
-
-#[tauri::command(async)]
-fn set_rgb_effect(hw: State<'_, Hardware>, mode: u8, speed: u8) -> Result<(), String> {
-    hw.set_rgb_effect(mode, speed)
+fn set_lighting(hw: State<'_, Hardware>, lighting: Lighting) -> Result<(), String> {
+    hw.set_lighting(&lighting)
 }
 
 #[tauri::command(async)]
@@ -106,8 +101,7 @@ pub fn run() {
             set_fan_speed,
             get_power_mode,
             set_power_mode,
-            set_rgb_color,
-            set_rgb_effect,
+            set_lighting,
             toggle_autostart
         ])
         .run(tauri::generate_context!())

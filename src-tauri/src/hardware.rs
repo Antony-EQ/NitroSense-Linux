@@ -6,7 +6,7 @@
 //! La raíz del sistema de archivos y la ejecución de comandos son inyectables
 //! para poder probar todo esto sin una Acer.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -70,6 +70,23 @@ pub struct Sensors {
     pub gpu_fan: Fan,
     /// `true` si NBFC controla todos los ventiladores en automático.
     pub fan_auto: Option<bool>,
+}
+
+/// Iluminación completa, con los valores del driver facer.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Lighting {
+    /// 0 fijo, 1 respiración, 2 neón, 3 ola, 4 desplazamiento, 5 zoom.
+    pub mode: u8,
+    /// Colores de las 4 zonas, de izquierda a derecha (solo modo fijo).
+    pub zones: [[u8; 3]; 4],
+    /// Color de los efectos que lo admiten.
+    pub color: [u8; 3],
+    /// 0 a 100; 0 apaga la luz.
+    pub brightness: u8,
+    /// 1 a 9.
+    pub speed: u8,
+    /// 1 hacia la izquierda, 2 hacia la derecha.
+    pub direction: u8,
 }
 
 #[derive(Default)]
@@ -349,18 +366,28 @@ impl Hardware {
         self.runner.run("python3", &full).map(drop)
     }
 
-    pub fn set_rgb_color(&self, r: u8, g: u8, b: u8) -> Result<(), String> {
-        let _guard = self.write_lock.lock().unwrap();
-        let (r, g, b) = (r.to_string(), g.to_string(), b.to_string());
-        for zone in ["1", "2", "3", "4"] {
-            self.rgb(&["-m", "0", "-z", zone, "-cR", &r, "-cG", &g, "-cB", &b])?;
+    pub fn set_lighting(&self, l: &Lighting) -> Result<(), String> {
+        if l.mode > 5 || !(1..=2).contains(&l.direction) {
+            return Err("Efecto de iluminación desconocido".into());
         }
-        Ok(())
-    }
-
-    pub fn set_rgb_effect(&self, mode: u8, speed: u8) -> Result<(), String> {
         let _guard = self.write_lock.lock().unwrap();
-        self.rgb(&["-m", &mode.to_string(), "-s", &speed.to_string(), "-b", "100"])
+        let brightness = l.brightness.min(100).to_string();
+        if l.mode == 0 {
+            for (zone, color) in (1..=4).zip(l.zones) {
+                let (zone, [r, g, b]) = (zone.to_string(), color.map(|c| c.to_string()));
+                self.rgb(&[
+                    "-m", "0", "-z", &zone, "-b", &brightness, "-cR", &r, "-cG", &g, "-cB", &b,
+                ])?;
+            }
+            return Ok(());
+        }
+        let [mode, speed, direction] =
+            [l.mode, l.speed.clamp(1, 9), l.direction].map(|v| v.to_string());
+        let [r, g, b] = l.color.map(|c| c.to_string());
+        self.rgb(&[
+            "-m", &mode, "-s", &speed, "-b", &brightness, "-d", &direction, "-cR", &r, "-cG", &g,
+            "-cB", &b,
+        ])
     }
 }
 
@@ -657,17 +684,43 @@ Fan Speed Steps          : 100
         );
         assert!(f.hw.set_power_mode("performance").is_err());
         assert!(f.hw.set_power_mode("turbo").is_err());
-        assert!(f.hw.set_rgb_color(1, 2, 3).unwrap_err().contains("facer"));
+        assert!(f.hw.set_lighting(&lighting(0)).unwrap_err().contains("facer"));
+    }
+
+    fn lighting(mode: u8) -> Lighting {
+        Lighting {
+            mode,
+            zones: [[1, 1, 1], [2, 2, 2], [3, 3, 3], [4, 5, 6]],
+            color: [0, 210, 255],
+            brightness: 60,
+            speed: 7,
+            direction: 2,
+        }
     }
 
     #[test]
-    fn color_en_las_cuatro_zonas() {
+    fn cada_zona_lleva_su_color() {
         let f = Fixture::new(vec![("python3", Ok(""))]);
         f.file(RGB_SCRIPT, "");
-        f.hw.set_rgb_color(1, 2, 3).unwrap();
+        f.hw.set_lighting(&lighting(0)).unwrap();
         let calls = f.calls.lock().unwrap();
         assert_eq!(calls.len(), 4);
-        assert!(calls[3].ends_with("-m 0 -z 4 -cR 1 -cG 2 -cB 3"));
+        assert!(calls[0].ends_with("-m 0 -z 1 -b 60 -cR 1 -cG 1 -cB 1"));
+        assert!(calls[3].ends_with("-m 0 -z 4 -b 60 -cR 4 -cG 5 -cB 6"));
+    }
+
+    #[test]
+    fn el_efecto_lleva_todos_sus_ajustes() {
+        let f = Fixture::new(vec![("python3", Ok(""))]);
+        f.file(RGB_SCRIPT, "");
+        f.hw.set_lighting(&lighting(5)).unwrap();
+        let extreme = Lighting { brightness: 255, speed: 0, ..lighting(3) };
+        f.hw.set_lighting(&extreme).unwrap();
+        assert!(f.hw.set_lighting(&lighting(6)).is_err());
+        let calls = f.calls.lock().unwrap();
+        assert_eq!(calls.len(), 2);
+        assert!(calls[0].ends_with("-m 5 -s 7 -b 60 -d 2 -cR 0 -cG 210 -cB 255"));
+        assert!(calls[1].contains("-m 3 -s 1 -b 100 -d 2"));
     }
 
     #[cfg(unix)]

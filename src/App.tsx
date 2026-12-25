@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import type { Backend, Sensors, SetupPart, SystemInfo } from "./backend";
-import { KeyboardPreview } from "./Keyboard";
+import { LightingView, savedLighting } from "./LightingView";
 import { Dial, Emblem, FanGauge, Frame, HISTORY_LEN, MonitorGraph, NO_DATA, Ring, Tile } from "./widgets";
 import "./App.css";
 
@@ -41,14 +41,10 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
   const [useFahrenheit, setUseFahrenheit] = useState(false);
   const [autoStart, setAutoStart] = useState(false);
 
-  const [rgbEffect, setRgbEffect] = useState<number | null>(null);
-  const [selectedColor, setSelectedColor] = useState(() => localStorage.getItem("rgbColor") ?? "#ff0000");
-
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const toastId = useRef(0);
   const fanTimer = useRef<number>();
-  const rgbTimer = useRef<number>();
 
   // Toast: aparece 2.2s (los errores 5s), sale con animación
   const showToast = (message: string, error = false) => {
@@ -100,7 +96,8 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
 
   // Restaurar estado al arrancar
   useEffect(() => {
-    if (rgbKeyboard && info.rgbDriver && localStorage.getItem("rgbColor")) applyRgbColor(selectedColor);
+    const lighting = savedLighting();
+    if (lighting && rgbKeyboard && info.rgbDriver) attempt(backend.setLighting(lighting));
     backend.getPowerMode().then(setPowerMode).catch(() => setPowerError(true));
 
     const fm = localStorage.getItem("fanMode");
@@ -136,27 +133,6 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
     showToast(`Plan de energía: ${label}`);
   };
 
-  const applyRgbColor = (hex: string) => {
-    setSelectedColor(hex);
-    setRgbEffect(null);
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    clearTimeout(rgbTimer.current);
-    rgbTimer.current = window.setTimeout(() => {
-      attempt(backend.setRgbColor(r, g, b)).then(ok => { if (ok) localStorage.setItem("rgbColor", hex); });
-    }, 150);
-  };
-
-  const applyRgbEffect = async (mode: number, speed: number, label: string) => {
-    // Desactivar el efecto devuelve el teclado al color estático
-    if (rgbEffect === mode) return applyRgbColor(selectedColor);
-    clearTimeout(rgbTimer.current);
-    if (!await attempt(backend.setRgbEffect(mode, speed))) return;
-    setRgbEffect(mode);
-    showToast(`Efecto: ${label}`);
-  };
-
   const runSetup = async (part: SetupPart) => {
     setSettingUp(part);
     try {
@@ -189,24 +165,6 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
     fan?.rpm != null || fan?.percent == null
       ? <Tile label={label} value={fan?.rpm ?? null} unit="RPM" />
       : <Tile label={label} value={whole(fan.percent)} unit="% vent." />;
-
-  const colorPresets = [
-    { hex: "#ff0000", label: "Rojo" },
-    { hex: "#ff4400", label: "Naranja" },
-    { hex: "#ffcc00", label: "Amarillo" },
-    { hex: "#00ff00", label: "Verde" },
-    { hex: "#00d2ff", label: "Cyan" },
-    { hex: "#8800ff", label: "Violeta" },
-    { hex: "#ff00ff", label: "Magenta" },
-    { hex: "#ffffff", label: "Blanco" },
-  ];
-
-  const effects = [
-    { mode: 2, speed: 3, label: "Neón" },
-    { mode: 3, speed: 5, label: "Ola de color" },
-    { mode: 1, speed: 4, label: "Respiración" },
-    { mode: 4, speed: 5, label: "Desplazamiento" },
-  ];
 
   const settingsList = [
     {
@@ -395,36 +353,7 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
       )}
 
       {view === "lighting" && info.rgbDriver && (
-        <main className="page lighting">
-          <section className="card">
-            <h2>Color fijo</h2>
-            <div className="card-body swatches">
-              {colorPresets.map(({ hex, label }) => (
-                <button
-                  key={hex} title={label} aria-label={label} style={{ background: hex }}
-                  aria-pressed={selectedColor === hex && rgbEffect === null}
-                  onClick={() => applyRgbColor(hex)}
-                />
-              ))}
-              <input type="color" value={selectedColor} title="Color personalizado"
-                aria-label="Color personalizado" onChange={e => applyRgbColor(e.target.value)} />
-            </div>
-          </section>
-          <section className="card">
-            <h2>Efectos</h2>
-            <div className="card-body effects">
-              {effects.map(({ mode, speed, label }) => (
-                <button key={mode} aria-pressed={rgbEffect === mode} onClick={() => applyRgbEffect(mode, speed, label)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="card preview">
-            <h2>Vista previa del teclado</h2>
-            <div className="card-body"><KeyboardPreview color={selectedColor} effect={rgbEffect} /></div>
-          </section>
-        </main>
+        <LightingView apply={lighting => attempt(backend.setLighting(lighting))} />
       )}
 
       {view === "settings" && (
@@ -441,7 +370,7 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
               ))}
             </div>
           </section>
-          <p className="version">NitroSense for Linux v1.1.0 · Proyecto independiente, no afiliado a Acer</p>
+          <p className="version">NitroSense for Linux v1.1.1 · Proyecto independiente, no afiliado a Acer</p>
         </main>
       )}
     </div>

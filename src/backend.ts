@@ -23,6 +23,24 @@ export interface SystemInfo {
   rgbDriver: boolean;
 }
 
+/** Los números son los del driver facer; los colores, "#rrggbb". */
+export interface Lighting {
+  /** 0 fijo, 1 respiración, 2 neón, 3 ola, 4 desplazamiento, 5 zoom */
+  mode: number;
+  /** Las 4 zonas, de izquierda a derecha (solo en modo fijo) */
+  zones: string[];
+  /** Color de los efectos que lo admiten */
+  color: string;
+  /** 0 a 100 */
+  brightness: number;
+  /** 1 a 9 */
+  speed: number;
+  /** 1 hacia la izquierda, 2 hacia la derecha */
+  direction: number;
+}
+
+const toRgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
 export type SetupPart = "fans" | "rgb";
 
 export interface Backend {
@@ -34,8 +52,7 @@ export interface Backend {
   setFanSpeed(speed: number | null): Promise<void>;
   getPowerMode(): Promise<string>;
   setPowerMode(mode: string): Promise<void>;
-  setRgbColor(r: number, g: number, b: number): Promise<void>;
-  setRgbEffect(mode: number, speed: number): Promise<void>;
+  setLighting(lighting: Lighting): Promise<void>;
   setAutostart(enable: boolean): Promise<void>;
 }
 
@@ -46,8 +63,8 @@ const realBackend: Backend = {
   setFanSpeed: speed => invoke("set_fan_speed", { speed }),
   getPowerMode: () => invoke("get_power_mode"),
   setPowerMode: mode => invoke("set_power_mode", { mode }),
-  setRgbColor: (r, g, b) => invoke("set_rgb_color", { r, g, b }),
-  setRgbEffect: (mode, speed) => invoke("set_rgb_effect", { mode, speed }),
+  setLighting: ({ zones, color, ...rest }) =>
+    invoke("set_lighting", { lighting: { ...rest, zones: zones.map(toRgb), color: toRgb(color) } }),
   setAutostart: enable => invoke("toggle_autostart", { enable }),
 };
 
@@ -127,8 +144,7 @@ export function createSimulator(fail: Set<string> = new Set()): Backend {
       guard("power", "powerprofilesctl no está instalado");
       power = mode;
     },
-    async setRgbColor() { guard("rgb", "El driver RGB (facer) no está instalado"); },
-    async setRgbEffect() { guard("rgb", "El driver RGB (facer) no está instalado"); },
+    async setLighting() { guard("rgb", "El driver RGB (facer) no está instalado"); },
     async setAutostart() {},
   };
 }
