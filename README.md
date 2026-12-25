@@ -6,7 +6,7 @@ A native, modern, and fully functional alternative to Acer NitroSense designed s
 
 > **Beta:** version 1.1.1 has been tested on Ubuntu and Debian with simulated hardware, but not yet on a real Acer Nitro. If you have one, please report how it goes in [Issues](https://github.com/Antony-EQ/NitroSense-Linux/issues).
 
-## ✨ Features
+## Features
 
 - **Fan Control**: Auto, Max, and Custom modes via NBFC. Shows real RPM when the kernel exposes them (`acer` hwmon), otherwise the fan percentage reported by NBFC.
 - **RGB Keyboard Customization**: For RGB models only: per-zone colors (4 zones), five effects (Breathing, Neon, Wave, Shifting, Zoom), brightness, speed and direction via the `facer` module.
@@ -15,7 +15,7 @@ A native, modern, and fully functional alternative to Acer NitroSense designed s
 - **Dedicated "N" Key Support**: Launch the app globally by pressing the physical NitroSense button on your keyboard.
 - **Modern Interface**: An angular orange-on-black UI inspired by recent NitroSense versions, built with React and Tauri.
 
-## 📸 Screenshots
+## Screenshots
 
 Taken in simulated mode. The interface is in Spanish.
 
@@ -29,7 +29,7 @@ Taken in simulated mode. The interface is in Spanish.
 
 ---
 
-## 🚀 Installation
+## Installation
 
 Supported: Ubuntu 22.04 / 24.04 / 26.04, Debian 12 / 13 and derivatives such as Linux Mint (64-bit).
 
@@ -63,7 +63,7 @@ The RGB driver requires Secure Boot to be disabled in the BIOS (F2 on boot). Fan
 
 ---
 
-## 💻 Development (Build from Source)
+## Development (Build from Source)
 
 This application is extremely lightweight, built with **Tauri (Rust)** on the backend and **React (TypeScript)** on the frontend.
 
