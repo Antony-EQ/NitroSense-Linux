@@ -2,67 +2,50 @@
 
 A native, modern, and fully functional alternative to Acer NitroSense designed specifically for Linux (Ubuntu/Debian). It allows you to control fan speeds, customize RGB keyboard lighting, monitor real-time temperatures, and sync power profiles on Acer Nitro series laptops.
 
-![alt text](image.png)
+![NitroSense dashboard in simulated mode](image.png)
 
 ## ✨ Features
 
-- **Fan Control**: Auto, Max, and Custom modes (with real-time synchronization and RPM readings via NBFC).
-- **RGB Keyboard Customization**: Full control over the 4 keyboard zones, solid colors, and dynamic effects (Neon, Wave, Breathing) via the `facer` module.
-- **Real-time Monitoring**: Live graphs and temperature sensors for both CPU (`coretemp`) and GPU (`nvidia-smi`).
+- **Fan Control**: Auto, Max, and Custom modes via NBFC. Shows real RPM when the kernel exposes them (`acer` hwmon), otherwise the fan percentage reported by NBFC.
+- **RGB Keyboard Customization**: For RGB models only: solid colors and dynamic effects (Neon, Wave, Breathing) via the `facer` module.
+- **Real-time Monitoring**: Live graphs and temperature sensors for Intel and AMD CPUs, and NVIDIA and AMD GPUs.
 - **Power Plans**: Bidirectional synchronization with GNOME/Linux Power Profiles.
 - **Dedicated "N" Key Support**: Launch the app globally by pressing the physical NitroSense button on your keyboard.
-- **Modern Interface**: A dark-themed, premium, and minimalist UI replicating the original NitroSense design, built with React and Tauri.
+- **Modern Interface**: An angular orange-on-black UI inspired by recent NitroSense versions, built with React and Tauri.
 
 ---
 
-## 🛠 Prerequisites
+## 🚀 Installation
 
-To allow this application to communicate with your Acer's hardware at a low level, you must disable firmware locks and install community drivers.
+Supported: Ubuntu 22.04 / 24.04 / 26.04, Debian 12 / 13 and derivatives such as Linux Mint (64-bit).
 
-### 1. Disable Secure Boot
-It is **strictly required to disable Secure Boot** in your laptop's BIOS (press F2 on boot) so Linux can load the third-party kernel modules controlling the keyboard backlight and fan speeds.
+### Graphical
 
-### 2. Install Hardware Drivers
-Helper scripts are included in this repository to automate the driver installation process:
+1. Download the latest `.deb` from **Releases** and open it with your software installer.
+2. Open **NitroSense** and click **Configurar automáticamente**. It asks for your password and sets up everything.
 
-**A. RGB Keyboard Driver (Facer Module):**
-Enables communication with the keyboard's hardware backlight controller.
-```bash
-chmod +x install_driver.sh
-sudo ./install_driver.sh
-```
-
-**B. Fan Driver (NBFC-Linux):**
-Bypasses Acer's EC (Embedded Controller) to adjust fan speeds directly.
-```bash
-chmod +x install_nbfc.sh
-./install_nbfc.sh
-```
-*Make sure to select and load the NBFC profile that matches your exact laptop model (e.g., Acer Nitro AN515-57).*
-
----
-
-## 🚀 Application Installation
-
-Go to the **Releases** tab on GitHub and download the latest `.deb` installer.
-
-Install it using:
-```bash
-sudo dpkg -i NitroSense_1.0.0_amd64.deb
-```
-*(Once installed, you can search for "NitroSense" in your application drawer).*
-
----
-
-## ⌨️ Enable the Nitro Key ("N")
-
-If you want the dedicated physical "N" key to launch the app (just like it does on Windows), simply run this script:
+### Terminal
 
 ```bash
-chmod +x bind_nitro_key.sh
-./bind_nitro_key.sh
+curl -fsSL https://raw.githubusercontent.com/Antony-EQ/NitroSense-Linux/main/install.sh | bash
 ```
-*If your distribution uses a different keycode, you can manually bind the global command `nitrosense` under your system's Keyboard Shortcuts settings.*
+Or, with a package you already have: `./install.sh NitroSense_1.1.0_amd64.deb`. Add `--rgb` only if your keyboard changes color.
+
+### What the setup does
+
+- Installs [NBFC-Linux](https://github.com/nbfc-linux/nbfc-linux) and selects the profile whose name **exactly** matches your model. If there is none it stops: a similar profile could write to the wrong registers.
+- Tests reading in read-only mode before enabling fan control.
+- Binds the "N" key on GNOME. On other desktops, bind the `nitrosense` command in your keyboard settings.
+
+The log is saved in `/var/log/nitrosense-setup.log`.
+
+### RGB keyboards
+
+Some Nitro laptops (including some AN515-57 units) have a fixed-color keyboard, and the firmware does not report which one you have. RGB is therefore off by default: enable **Mi teclado cambia de color (RGB)** in Settings only if yours is RGB. To remove the driver: `sudo bash /usr/lib/nitrosense/setup.sh remove-rgb`.
+
+### Secure Boot
+
+The RGB driver requires Secure Boot to be disabled in the BIOS (F2 on boot). Fan control may require it too; the setup tells you if it does.
 
 ---
 
@@ -79,6 +62,22 @@ This application is extremely lightweight, built with **Tauri (Rust)** on the ba
 ```bash
 npm install
 npm run tauri dev
+```
+
+**Simulated mode (no Acer or Linux required):**
+
+In a browser, on any OS and without Rust, the UI always runs against a simulated laptop:
+```bash
+npm install
+npm run dev
+```
+Open `http://localhost:1420`. Add `?fail=` with a comma-separated list of `cpu`, `gpu`, `rpm`, `fans`, `power`, `rgb`, `setup` to simulate missing hardware, e.g. `http://localhost:1420/?fail=rpm,rgb`.
+
+To run the desktop app in simulated mode on Linux: `NITROSENSE_SIMULATE=1 npm run tauri dev`.
+
+**Backend tests (no Acer required):**
+```bash
+cd src-tauri && cargo test
 ```
 
 **Build the final .deb package:**

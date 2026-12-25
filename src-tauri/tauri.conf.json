@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "NitroSense",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "identifier": "com.antony.nitrosense",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -13,10 +13,10 @@
     "windows": [
       {
         "title": "NitroSense Linux",
-        "width": 1000,
-        "height": 700,
-        "minWidth": 800,
-        "minHeight": 600,
+        "width": 1280,
+        "height": 760,
+        "minWidth": 1000,
+        "minHeight": 640,
         "decorations": true,
         "resizable": true
       }
@@ -27,13 +27,32 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage"],
+    "targets": [
+      "deb",
+      "appimage"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "curl",
+          "ca-certificates",
+          "pkexec | policykit-1"
+        ],
+        "recommends": [
+          "power-profiles-daemon"
+        ],
+        "files": {
+          "/usr/lib/nitrosense/setup.sh": "../scripts/setup.sh",
+          "/usr/lib/nitrosense/bind_nitro_key.sh": "../scripts/bind_nitro_key.sh"
+        }
+      }
+    }
   }
 }
