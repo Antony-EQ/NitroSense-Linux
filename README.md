@@ -4,7 +4,7 @@ A native, modern, and fully functional alternative to Acer NitroSense designed s
 
 ![Dashboard](docs/dashboard.png)
 
-> **Beta:** tested on Ubuntu and Debian with simulated hardware. On a real AN515-57, version 1.1.1 reads temperatures and load; fan control and RGB still need confirmation. If you have a Nitro, please report how it goes in [Issues](https://github.com/Antony-EQ/NitroSense-Linux/issues).
+> **Beta:** tested on Ubuntu and Debian with simulated hardware. On a real AN515-57, temperatures, load and fan control work; the RPM reading added in 1.1.2 and RGB lighting still need confirmation. If you have a Nitro, please report how it goes in [Issues](https://github.com/Antony-EQ/NitroSense-Linux/issues).
 
 ## Features
 
