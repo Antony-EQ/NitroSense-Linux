@@ -2,16 +2,30 @@
 
 A native, modern, and fully functional alternative to Acer NitroSense designed specifically for Linux (Ubuntu/Debian). It allows you to control fan speeds, customize RGB keyboard lighting, monitor real-time temperatures, and sync power profiles on Acer Nitro series laptops.
 
-![NitroSense dashboard in simulated mode](image.png)
+![Dashboard](docs/dashboard.png)
+
+> **Beta:** version 1.1.0 has been tested on Ubuntu and Debian with simulated hardware, but not yet on a real Acer Nitro. If you have one, please report how it goes in [Issues](https://github.com/Antony-EQ/NitroSense-Linux/issues).
 
 ## ✨ Features
 
 - **Fan Control**: Auto, Max, and Custom modes via NBFC. Shows real RPM when the kernel exposes them (`acer` hwmon), otherwise the fan percentage reported by NBFC.
 - **RGB Keyboard Customization**: For RGB models only: solid colors and dynamic effects (Neon, Wave, Breathing) via the `facer` module.
-- **Real-time Monitoring**: Live graphs and temperature sensors for Intel and AMD CPUs, and NVIDIA and AMD GPUs.
-- **Power Plans**: Bidirectional synchronization with GNOME/Linux Power Profiles.
+- **Real-time Monitoring**: Temperature, load, GPU clock, RAM and temperature history for Intel and AMD CPUs, and NVIDIA and AMD GPUs.
+- **Power Plans**: Switch between power saver, balanced and performance through Linux Power Profiles.
 - **Dedicated "N" Key Support**: Launch the app globally by pressing the physical NitroSense button on your keyboard.
 - **Modern Interface**: An angular orange-on-black UI inspired by recent NitroSense versions, built with React and Tauri.
+
+## 📸 Screenshots
+
+Taken in simulated mode. The interface is in Spanish.
+
+| Monitoring | RGB lighting |
+|---|---|
+| ![Fan speed and temperature history](docs/monitoring.png) | ![Color, effects and keyboard preview](docs/lighting.png) |
+
+| Automatic setup | Settings |
+|---|---|
+| ![Banner with the automatic setup button](docs/setup.png) | ![Settings](docs/settings.png) |
 
 ---
 
@@ -21,7 +35,7 @@ Supported: Ubuntu 22.04 / 24.04 / 26.04, Debian 12 / 13 and derivatives such as 
 
 ### Graphical
 
-1. Download the latest `.deb` from **Releases** and open it with your software installer.
+1. Download the latest `.deb` from [Releases](https://github.com/Antony-EQ/NitroSense-Linux/releases) (betas are marked **Pre-release**) and open it with your software installer.
 2. Open **NitroSense** and click **Configurar automáticamente**. It asks for your password and sets up everything.
 
 ### Terminal
