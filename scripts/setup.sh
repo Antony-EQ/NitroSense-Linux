@@ -84,6 +84,39 @@ nbfc_responds() {
     return 1
 }
 
+# Los perfiles AN515-57 y AN517-52 no declaran el rango de lectura: el registro
+# guarda RPM, pero NBFC lo compara con 100 e informa siempre 100%. Se activa una
+# copia corregida; el original no se toca. El máximo se fija en 7500 RPM.
+fix_profile() {
+    local fixed
+    fixed=$(python3 - <<'PY'
+import json, os
+folders = ["/var/lib/nbfc/configs", "/usr/share/nbfc/configs"]
+selected = json.load(open("/etc/nbfc/nbfc.json"))["SelectedConfigId"].removesuffix(".json")
+paths = [os.path.join(folder, selected + ".json") for folder in folders]
+profile = json.load(open(next(p for p in paths if os.path.exists(p))))
+words = profile.get("ReadWriteWords", False)
+changed = False
+for fan in profile["FanConfigurations"]:
+    if fan.get("ReadRegister") in (19, 21) and fan.get("ReadWords", words):
+        if not (fan.get("IndependentReadMinMaxValues") and fan.get("MaxSpeedValueRead", 0) > 255):
+            fan.update(IndependentReadMinMaxValues=True, MinSpeedValueRead=0, MaxSpeedValueRead=7500)
+            changed = True
+if changed:
+    name = os.path.basename(selected) + " (NitroSense)"
+    os.makedirs(folders[0], exist_ok=True)
+    path = os.path.join(folders[0], name + ".json")
+    with open(path, "w") as f:
+        json.dump(profile, f, indent=1)
+    os.chmod(path, 0o644)
+    print(name)
+PY
+    ) || { say "Aviso: no se pudo revisar el perfil de NBFC"; return 0; }
+    [ -n "$fixed" ] || return 0
+    nbfc config --set "$fixed" || die "No se pudo activar el perfil corregido. Detalles en $LOG"
+    say "Lectura de velocidad corregida para este modelo"
+}
+
 setup_fans() {
     check_model
     install_nbfc
@@ -98,6 +131,8 @@ setup_fans() {
         nbfc config --set "$profile" || die "No se pudo activar el perfil $profile. Detalles en $LOG"
         say "Perfil activado: $profile"
     fi
+
+    fix_profile
 
     local hint=""
     if secure_boot; then hint=" Secure Boot está activado y suele ser la causa: desactívalo en la BIOS (F2 al encender)"; fi

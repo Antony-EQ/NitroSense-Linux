@@ -241,9 +241,13 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
         </div>
       </header>
 
-      {!info.fansReady && (
+      {(!info.fansReady || info.fansOutdated) && (
         <div className="setup-banner">
-          <span>Falta configurar el control de ventiladores. Se instalará todo y te pedirá tu contraseña.</span>
+          <span>
+            {info.fansReady
+              ? "NBFC no lee bien la velocidad de tus ventiladores. Podemos corregirlo; te pedirá tu contraseña."
+              : "Falta configurar el control de ventiladores. Se instalará todo y te pedirá tu contraseña."}
+          </span>
           {setupButton("fans")}
         </div>
       )}
@@ -329,7 +333,7 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
         <main className="page monitor">
           <Frame className="fans" title="Ventiladores">
             <FanGauge label="CPU" fan={sensors?.cpuFan} />
-            <FanGauge label="GPU" fan={sensors?.gpuFan} maxRpm={5500} />
+            <FanGauge label="GPU" fan={sensors?.gpuFan} />
           </Frame>
           <Frame className="graphs">
             <MonitorGraph label="CPU" history={cpuHistory} temp={sensors?.cpuTemp ?? null}
@@ -370,7 +374,7 @@ function App({ backend, initialInfo }: { backend: Backend; initialInfo: SystemIn
               ))}
             </div>
           </section>
-          <p className="version">NitroSense for Linux v1.1.1 · Proyecto independiente, no afiliado a Acer</p>
+          <p className="version">NitroSense for Linux v1.1.2 · Proyecto independiente, no afiliado a Acer</p>
         </main>
       )}
     </div>

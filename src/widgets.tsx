@@ -88,7 +88,7 @@ export function Ring({ label, celsius, value, unit }: {
 }
 
 /** Muestra RPM si el kernel las da; si no, el porcentaje de NBFC; si no, "—". */
-export function FanGauge({ label, fan, maxRpm = 6000 }: { label: string; fan: Fan | undefined; maxRpm?: number }) {
+export function FanGauge({ label, fan, maxRpm = 7500 }: { label: string; fan: Fan | undefined; maxRpm?: number }) {
   const rpm = fan?.rpm ?? null;
   const percent = fan?.percent ?? null;
   const level = rpm !== null ? rpm / maxRpm : (percent ?? 0) / 100;

@@ -15,6 +15,7 @@ struct SystemInfo {
     model: Option<String>,
     simulated: bool,
     fans_ready: bool,
+    fans_outdated: bool,
     rgb_driver: bool,
 }
 
@@ -30,6 +31,7 @@ fn get_system_info(hw: State<'_, Hardware>) -> SystemInfo {
         model: hw.model(),
         simulated: is_simulated(),
         fans_ready: hw.fans_ready(),
+        fans_outdated: hw.fans_outdated(),
         rgb_driver: hw.rgb_driver(),
     }
 }

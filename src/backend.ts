@@ -20,6 +20,8 @@ export interface SystemInfo {
   model: string | null;
   simulated: boolean;
   fansReady: boolean;
+  /** El perfil de NBFC no sabe leer la velocidad; setup("fans") lo corrige */
+  fansOutdated: boolean;
   rgbDriver: boolean;
 }
 
@@ -71,7 +73,7 @@ const realBackend: Backend = {
 /**
  * Laptop simulada. La temperatura sigue a la carga y baja con el ventilador.
  * `fail` apaga partes para ver los errores: cpu, gpu, rpm, fans,
- * power, rgb, setup. Como la AN515-57 de teclado fijo, empieza sin driver RGB.
+ * profile, power, rgb, setup. Como la AN515-57 de teclado fijo, empieza sin driver RGB.
  */
 export function createSimulator(fail: Set<string> = new Set()): Backend {
   let fanSpeed: number | null = null;
@@ -91,7 +93,7 @@ export function createSimulator(fail: Set<string> = new Set()): Backend {
   };
 
   const fan = (part: typeof cpu): Fan =>
-    fail.has("fans")
+    fail.has("fans") || fail.has("profile")
       ? { rpm: null, percent: null }
       : {
           rpm: fail.has("rpm") ? null : Math.round((part.fan / 100) * part.maxRpm),
@@ -104,7 +106,7 @@ export function createSimulator(fail: Set<string> = new Set()): Backend {
 
   return {
     async getInfo() {
-      return { model: "Nitro AN515-57", simulated: true, fansReady: !fail.has("fans"), rgbDriver };
+      return { model: "Nitro AN515-57", simulated: true, fansReady: !fail.has("fans"), fansOutdated: fail.has("profile"), rgbDriver };
     },
     async setup(part) {
       await new Promise(done => setTimeout(done, 2500));
@@ -114,6 +116,7 @@ export function createSimulator(fail: Set<string> = new Set()): Backend {
         return "Driver RGB listo";
       }
       fail.delete("fans");
+      fail.delete("profile");
       return "Ventiladores y tecla N configurados";
     },
     async getSensors() {

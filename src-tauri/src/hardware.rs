@@ -7,6 +7,7 @@
 //! para poder probar todo esto sin una Acer.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -50,9 +51,9 @@ impl Runner for SystemRunner {
 
 #[derive(Debug, Default, Clone, PartialEq, Serialize)]
 pub struct Fan {
-    /// RPM reales, solo si el kernel las expone por hwmon.
+    /// RPM reales: del kernel (hwmon) o del registro que lee NBFC.
     pub rpm: Option<u32>,
-    /// Porcentaje que informa NBFC (NBFC no conoce las RPM).
+    /// Porcentaje que informa NBFC.
     pub percent: Option<f32>,
 }
 
@@ -103,6 +104,17 @@ struct NbfcFan {
     auto: Option<bool>,
 }
 
+/// Qué significa el porcentaje que NBFC calcula para un ventilador.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Scale {
+    Percent,
+    /// Las Nitro guardan las RPM en los registros 19 y 21: 100% son `max` RPM.
+    Rpm { max: f32 },
+    /// Igual, pero el perfil no declara el rango de lectura y NBFC lo recorta
+    /// siempre a 100% (perfiles AN515-57 y AN517-52). setup.sh lo corrige.
+    Broken,
+}
+
 pub struct Hardware {
     root: PathBuf,
     runner: Box<dyn Runner>,
@@ -137,6 +149,25 @@ impl Hardware {
 
     pub fn fans_ready(&self) -> bool {
         self.runner.run("nbfc", &["status", "-a"]).is_ok()
+    }
+
+    /// El perfil de NBFC en uso no sabe leer la velocidad de los ventiladores.
+    pub fn fans_outdated(&self) -> bool {
+        self.fan_scales().contains(&Scale::Broken)
+    }
+
+    fn fan_scales(&self) -> Vec<Scale> {
+        let json = |path: &str| serde_json::from_str::<Value>(&self.read(path)?).ok();
+        let Some(service) = json("etc/nbfc/nbfc.json") else { return vec![] };
+        let id = service["SelectedConfigId"].as_str().unwrap_or("").trim_end_matches(".json");
+        // Mismo orden de búsqueda que NBFC
+        let profile = if id.starts_with('/') {
+            json(&format!("{}.json", &id[1..]))
+        } else {
+            json(&format!("var/lib/nbfc/configs/{id}.json"))
+                .or_else(|| json(&format!("usr/share/nbfc/configs/{id}.json")))
+        };
+        profile.as_ref().map(parse_fan_scales).unwrap_or_default()
     }
 
     /// El driver está cargado. No garantiza que el teclado sea RGB: el
@@ -184,6 +215,7 @@ impl Hardware {
             .run("nbfc", &["status", "-a"])
             .map(|s| parse_nbfc_status(&s))
             .unwrap_or_default();
+        let scales = self.fan_scales();
         let autos: Option<Vec<bool>> = nbfc.iter().map(|f| f.auto).collect();
 
         Sensors {
@@ -194,8 +226,8 @@ impl Hardware {
             gpu_clock_mhz: gpu.clock_mhz,
             system_temp: self.system_temp(),
             ram_percent: self.read("proc/meminfo").and_then(|m| parse_meminfo(&m)),
-            cpu_fan: self.fan(&nbfc, "cpu", 0),
-            gpu_fan: self.fan(&nbfc, "gpu", 1),
+            cpu_fan: self.fan(&nbfc, &scales, "cpu", 0),
+            gpu_fan: self.fan(&nbfc, &scales, "gpu", 1),
             fan_auto: autos
                 .filter(|a| !a.is_empty())
                 .map(|a| a.iter().all(|&x| x)),
@@ -309,22 +341,27 @@ impl Hardware {
         }
     }
 
-    fn fan(&self, nbfc: &[NbfcFan], label: &str, index: usize) -> Fan {
+    fn fan(&self, nbfc: &[NbfcFan], scales: &[Scale], label: &str, index: usize) -> Fan {
         // En acer-wmi, fan1 es CPU y fan2 es GPU.
         let rpm = self
             .hwmon(&["acer"])
             .and_then(|p| read_trimmed(&p.join(format!("fan{}_input", index + 1))))
             .and_then(|s| s.parse().ok());
         // En NBFC se busca por nombre; si los nombres no ayudan, por posición.
-        let named = |l: &str| nbfc.iter().find(|f| f.name.to_lowercase().contains(l));
-        let fan = if named("cpu").is_some() || named("gpu").is_some() {
+        let named = |l: &str| nbfc.iter().position(|f| f.name.to_lowercase().contains(l));
+        let position = if named("cpu").is_some() || named("gpu").is_some() {
             named(label)
         } else {
-            nbfc.get(index)
+            Some(index)
         };
-        Fan {
-            rpm,
-            percent: fan.and_then(|f| f.percent),
+        let percent = position.and_then(|i| nbfc.get(i)).and_then(|f| f.percent);
+        match position.and_then(|i| scales.get(i)).unwrap_or(&Scale::Percent) {
+            Scale::Percent => Fan { rpm, percent },
+            Scale::Rpm { max } => Fan {
+                rpm: rpm.or(percent.map(|p| (p / 100.0 * max).round() as u32)),
+                percent,
+            },
+            Scale::Broken => Fan { rpm, percent: None },
         }
     }
 
@@ -421,6 +458,25 @@ fn parse_meminfo(info: &str) -> Option<f32> {
     };
     let total = field("MemTotal:").filter(|&t| t > 0.0)?;
     Some((1.0 - field("MemAvailable:")? / total) * 100.0)
+}
+
+fn parse_fan_scales(profile: &Value) -> Vec<Scale> {
+    let words = profile["ReadWriteWords"].as_bool().unwrap_or(false);
+    let fans = profile["FanConfigurations"].as_array();
+    fans.into_iter()
+        .flatten()
+        .map(|f| {
+            let rpm_register = matches!(f["ReadRegister"].as_u64(), Some(19 | 21));
+            if !rpm_register || !f["ReadWords"].as_bool().unwrap_or(words) {
+                return Scale::Percent;
+            }
+            let own_range = f["IndependentReadMinMaxValues"].as_bool().unwrap_or(false);
+            match f["MaxSpeedValueRead"].as_f64() {
+                Some(max) if own_range && max > 255.0 => Scale::Rpm { max: max as f32 },
+                _ => Scale::Broken,
+            }
+        })
+        .collect()
 }
 
 fn parse_nbfc_status(out: &str) -> Vec<NbfcFan> {
@@ -563,6 +619,44 @@ Fan Speed Steps          : 100
         assert_eq!(s.cpu_fan, Fan { rpm: Some(3120), percent: Some(44.0) });
         assert_eq!(s.gpu_fan, Fan { rpm: Some(0), percent: Some(35.5) });
         assert_eq!(s.fan_auto, Some(true));
+    }
+
+    fn select_profile(f: &Fixture, path: &str, range: &str) {
+        f.file("etc/nbfc/nbfc.json", r#"{"SelectedConfigId": "Acer Nitro AN515-57"}"#);
+        let fan = |reg| format!(r#"{{"ReadRegister": {reg}, "MaxSpeedValue": 100, {range}}}"#);
+        f.file(
+            &format!("{path}/Acer Nitro AN515-57.json"),
+            &format!(
+                r#"{{"ReadWriteWords": true, "FanConfigurations": [{}, {}]}}"#,
+                fan(19),
+                fan(21)
+            ),
+        );
+    }
+
+    #[test]
+    fn perfil_sin_rango_no_muestra_un_100_falso() {
+        let status: &str = "Fan Display Name : CPU fan\nCurrent Fan Speed : 100.00\n\
+                            Fan Display Name : GPU fan\nCurrent Fan Speed : 100.00\n";
+        let f = Fixture::new(vec![("nbfc", Ok(status))]);
+        assert!(!f.hw.fans_outdated());
+        let broken = r#""IndependentReadMinMaxValues": false, "MaxSpeedValueRead": 0"#;
+        select_profile(&f, "usr/share/nbfc/configs", broken);
+        assert!(f.hw.fans_outdated());
+        let s = f.hw.sensors();
+        assert_eq!((s.cpu_fan, s.gpu_fan), (Fan::default(), Fan::default()));
+    }
+
+    #[test]
+    fn perfil_corregido_da_rpm_reales() {
+        let status: &str = "Fan Display Name : CPU fan\nCurrent Fan Speed : 28.07\n\
+                            Fan Display Name : GPU fan\nCurrent Fan Speed : 0.00\n";
+        let f = Fixture::new(vec![("nbfc", Ok(status))]);
+        let fixed = r#""IndependentReadMinMaxValues": true, "MaxSpeedValueRead": 7317"#;
+        select_profile(&f, "var/lib/nbfc/configs", fixed);
+        assert!(!f.hw.fans_outdated());
+        let s = f.hw.sensors();
+        assert_eq!((s.cpu_fan.rpm, s.gpu_fan.rpm), (Some(2054), Some(0)));
     }
 
     #[test]

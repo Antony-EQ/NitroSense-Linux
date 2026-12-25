@@ -1,7 +1,7 @@
 [package]
 name = "nitrosense"
-version = "1.1.1"
-description = "Acer Nitro Fan and RGB Control"
+version = "1.1.2"
+description = "Unofficial NitroSense alternative for Acer Nitro laptops: fans, temperatures, power plans and RGB"
 authors = ["you"]
 edition = "2021"
 
